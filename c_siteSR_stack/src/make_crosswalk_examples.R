@@ -184,8 +184,19 @@ make_crosswalk_examples <- function(crosswalk,
               .groups = "drop") %>%
     mutate(reduction_pct = round(100 * (1 - extraction_sites / sites), 1))
 
-  by_type <- cw %>%
-    group_by(harmonized_site_type) %>%
+  # Lake/Reservoir and Pond sites share an extraction site when they are on the
+  # same waterbody, and Stream and Ditch/Canal sites when they are on the same
+  # flowline, so those types are combined: an extraction site is then counted in
+  # one row, and `extraction_sites` adds up to the number of extraction sites.
+  # (The site type is assigned by the WQP and may be inconsistent with the siteSR
+  # feature attribution.)
+  by_type_group <- cw %>%
+    mutate(type_group = case_when(
+      harmonized_site_type %in% c("Lake/Reservoir", "Pond") ~ "Lake/Reservoir and Pond",
+      harmonized_site_type %in% c("Stream", "Ditch/Canal") ~ "Stream and Ditch/Canal",
+      is.na(harmonized_site_type) ~ "Unassigned",
+      .default = harmonized_site_type)) %>%
+    group_by(type_group) %>%
     summarize(sites = n(),
               extraction_sites = n_distinct(extraction_siteSR_id),
               .groups = "drop") %>%
@@ -201,7 +212,7 @@ make_crosswalk_examples <- function(crosswalk,
          n_sites = nrow(cw),
          n_extraction = n_distinct(cw$extraction_siteSR_id),
          by_basis = by_basis,
-         by_type = by_type,
+         by_type_group = by_type_group,
          cluster_sizes = ex %>% select(siteSR_id, n_sites_in_cluster, cluster_basis),
          distances = cw %>%
            filter(role == "grouped") %>%

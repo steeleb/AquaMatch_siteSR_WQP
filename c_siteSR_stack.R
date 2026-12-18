@@ -142,7 +142,7 @@ if (config::get(config = general_config)$run_GEE) {
         c_siteSR_tasks_complete
         check_drive_parent_folder
         move_gee_folder_to_parent(folder_name = paste0(b_yml$proj_folder, "_v", b_yml$run_date),
-                                  parent_folder = b_yml$proj_parent_folder,
+                                  parent_folder = siteSR_config$drive_project_folder,
                                   google_email = b_yml$google_email)
       },
       packages = c("tidyverse", "googledrive"),
@@ -182,7 +182,7 @@ if (config::get(config = general_config)$run_GEE) {
         # authorize Google
         drive_auth(email = b_yml$google_email)
         # create the folder path as proj_folder and run_date
-        drive_folder <- paste0(b_yml$proj_parent_folder, b_yml$proj_folder, "_v", b_yml$run_date)
+        drive_folder <- paste0(siteSR_config$drive_project_folder, b_yml$proj_folder, "_v", b_yml$run_date)
         # get a list of files in the project file
         # (keep the full dribble: the file sizes are used to check the downloads)
         drive_ls(path = drive_folder)
@@ -338,16 +338,9 @@ if (config::get(config = general_config)$run_GEE) {
           check_drive_parent_folder
           tryCatch({
             drive_auth(b_yml$google_email)
-            if (b_yml$proj_parent_folder != "") {
-              parent_folder <- b_yml$proj_parent_folder
-              version_path <- paste0(b_yml$proj_parent_folder,
-                                     paste0("collated_raw_v", b_yml$run_date, "/"))
-            
-            } else {
-              parent_folder <- b_yml$proj_folder
-              version_path <- paste0(b_yml$proj_folder,
-                                     paste0("collated_raw_v", b_yml$run_date, "/"))
-            }
+            parent_folder <- siteSR_config$drive_project_folder
+            version_path <- paste0(parent_folder,
+                                   paste0("collated_raw_v", b_yml$run_date, "/"))
             # check for path
             drive_ls(path = version_path)
           }, error = function(e) {

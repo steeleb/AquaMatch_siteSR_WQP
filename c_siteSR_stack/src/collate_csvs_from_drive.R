@@ -107,7 +107,13 @@ collate_metadata_from_drive <- function(drive_contents,
       fp <- download_drive_file(files$id[i], files$name[i], files$drive_size[i],
                                 download_dir,
                                 existing_dirs = legacy_download_dirs(yml))
-      data <- tryCatch(fread(fp), error = function(e) NULL)
+      # an unreadable metadata file must not be skipped: QA drops all data from
+      # scenes without metadata, so stop and name the file
+      data <- tryCatch(fread(fp),
+                       error = function(e) {
+                         stop("Could not read metadata file '", files$name[i],
+                              "': ", conditionMessage(e), call. = FALSE)
+                       })
       if (dirname(fp) == download_dir) unlink(fp)
       data
     }),
