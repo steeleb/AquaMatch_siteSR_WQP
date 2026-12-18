@@ -151,7 +151,7 @@ if (config::get(config = general_config)$run_pekel) {
         b_pekel_tasks_complete
         check_drive_parent_folder
         move_gee_folder_to_parent(folder_name = paste0("pekel_v", b_yml$run_date),
-                                  parent_folder = b_yml$proj_parent_folder,
+                                  parent_folder = siteSR_config$drive_project_folder,
                                   google_email = b_yml$google_email)
       },
       packages = c("tidyverse", "googledrive"),
@@ -168,7 +168,7 @@ if (config::get(config = general_config)$run_pekel) {
         # authorize Google
         drive_auth(email = b_yml$google_email)
         # create the folder path as proj_folder and run_date
-        drive_folder = paste0(b_yml$proj_parent_folder, "pekel_v", b_yml$run_date)
+        drive_folder = paste0(siteSR_config$drive_project_folder, "pekel_v", b_yml$run_date)
         # get a list of files in the project file
         # (keep the full dribble: the file sizes are used to check the downloads)
         drive_ls(path = drive_folder)

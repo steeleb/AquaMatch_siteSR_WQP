@@ -73,7 +73,6 @@ packages <- c("arrow",
               "curl",
               "data.table",
               "dataRetrieval",
-              "ggrepel",
               "googledrive",
               "hydrogeofetch",
               "polylabelr",
@@ -85,11 +84,27 @@ packages <- c("arrow",
               "tarchetypes",
               "targets",
               "tidyverse",
+              "tigris",
               "viridis",
               "xml2",
               "yaml")
 
 lapply(packages, package_installer)
+```
+
+## Confirm Google Drive authorization
+
+This workflow requires authentication of your Google account in order to access
+Google Drive, irrelevant of whether you are running the Google Earth Engine
+section or downloading/saving files to your Google Drive folder. Use the code
+chunk below to confirm authentication of the `google_email` listed in the
+general configuration file (`config.yml`). The pipeline itself runs
+non-interactively, so this needs to be done here first.
+
+```{r}
+library(googledrive)
+
+drive_auth()
 ```
 
 ## Authenticate and initialize Earth Engine
