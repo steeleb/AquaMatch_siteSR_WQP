@@ -94,7 +94,7 @@ if (config::get(config = general_config)$run_QA) {
                            qa_identifier = d_qa_version_identifier,
                            out_dir = "d_qa_stack/qa/")
       },
-      packages = c("arrow", "data.table", "tidyverse", "ggrepel", "viridis", "stringi"),
+      packages = c("arrow", "data.table", "tidyverse", "viridis", "stringi"),
       pattern = cross(d_mission_identifiers, d_dswe_types),
       deployment = "main" # these are huge, so make sure this runs solo
     ),

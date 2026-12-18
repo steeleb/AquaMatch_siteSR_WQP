@@ -222,13 +222,9 @@ qa_and_document_LS <- function(mission_info,
       drops_plot <- ggplot(drops) +
         geom_bar(aes(x = name, y = value, fill = name),
                  stat = "identity")  +
-        geom_text_repel(aes(x = name, y = 0.1, label = lab),
-                        bg.color = "white", bg.r = 0.15, size = 2.5,
-                        point.size = NA,
-                        xlim = c(-Inf, Inf),
-                        ylim =  c(-Inf, Inf),
-                        nudge_y = max(drops$value) * 0.01,
-                        hjust = "left") +
+        geom_label(aes(x = name, y = max(value) * 0.01, label = lab),
+                   size = 3.5, fontface = "bold", color = "grey20",
+                   fill = "white", hjust = "left") +
         labs(title = paste0("Summary of siteSR ", paste(mission_info$mission_names, toupper(dswe), sep = " "), " data QA records"),
              x = NULL, y = NULL) +
         scale_fill_manual(values = viridis(n = nrow(drops),
@@ -246,6 +242,16 @@ qa_and_document_LS <- function(mission_info,
       ggsave(plot = drops_plot,
              filename = file.path(out_dir, plot_fn),
              dpi = 300, width = 6, height = 3, units = "in")
+
+      # the record counts behind the figure, so that the bookdown captions can
+      # cite them (`all_data` is before QA, `ir_glint_thresh` is after QA; these
+      # count extraction-site records, see `sort_qa_Landsat_data()`)
+      write_csv(row_summary %>%
+                  mutate(mission_id = mission_info$mission_id,
+                         dswe = dswe),
+                file.path(out_dir,
+                          paste0(mission_info$mission_id, "_", dswe,
+                                 "_drop_summary.csv")))
     }
 
     return(out_fp)
@@ -268,9 +274,16 @@ qa_and_document_LS <- function(mission_info,
 #' @description
 #' Converts an Arrow Table chunk of a collated file to a data.table, adds the
 #' siteSR_id (of the extraction site), dswe_filter, mission, sat_id and date
-#' columns, moves them to the front, and drops `system:index`. Drops
-#' `pCount_ir_glint`, which requires Nir, Swir1, and Swir2 to all be >= 0.1, so
-#' it is 0 in every record (the per-band `*_ir_glint` columns are retained).
+#' columns, moves them to the front, and drops `system:index`. All `pCount_*`
+#' diagnostic columns are retained, including `pCount_ir_glint` (a count of
+#' pixels within the water area, after the hillshadow, cloud and
+#' opacity/aerosol masks, where Nir, Swir1, and Swir2 are all >= 0.1; a flag
+#' only, not a mask). It is 0 by construction for DSWE1 and DSWE3: those classes
+#' require either the partial surface water 1 test (Swir1 < 0.09) or test 2
+#' (Swir2 < 0.1), which conflicts with the flag. The DSWE1a algal pixels are not
+#' constrained this way, so it can be non-zero, but rarely: in the v2026-10-29
+#' collated files it was 0 in all 126,453,556 DSWE1 records and in all but 40 of
+#' 126,955,590 DSWE1a records (all Landsat 5, at most 3 pixels).
 #'
 #' @param tbl Arrow Table chunk of a collated file
 #' @param fp file path the chunk came from (used for the DSWE setting)
@@ -295,7 +308,6 @@ format_qa_chunk <- function(tbl, fp) {
   new_cols <- c("siteSR_id", "dswe_filter", "mission", "sat_id", "date")
   setcolorder(data, c(new_cols, setdiff(names(data), new_cols)))
   data[, `system:index` := NULL]
-  if ("pCount_ir_glint" %in% names(data)) data[, pCount_ir_glint := NULL]
 
   data
 

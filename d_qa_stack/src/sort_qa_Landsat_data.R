@@ -8,8 +8,8 @@
 #' (the final siteSR feather files; `HUC2` must be NULL). All columns in the QA'd files are retained,
 #' including the `pCount_*` mask diagnostic columns (e.g. `pCount_high_aero`,
 #' `pCount_unreal_val`, `pCount_*_thresh`), which are sparsely populated by design.
-#' (`pCount_ir_glint` is dropped in the QA step; it is 0 in every record, see the
-#' per-band `pCount_*_ir_glint` columns.)
+#' (`pCount_ir_glint` is retained too: it is 0 for DSWE1 and DSWE3 and nearly
+#' always 0 for DSWE1a, see `format_qa_chunk()`.)
 #'
 #' The QA'd data are keyed to the site that was sent to EE (the extraction site).
 #' Here the data are back-joined to every RS-visible site in the extraction site's
@@ -42,6 +42,9 @@
 #' sites without a HUC2). If NULL (default), all sites are kept.
 #' @param out_dir directory to save the output file to (created if it doesn't
 #' exist). Default: `d_qa_stack/export/`
+#' @param qa_dir directory to save the count of rows in the published feather
+#' file to (`{mission_id}_{DSWE}_published_rows.csv`, only for `file_type =
+#' "feather"`; used by the bookdown). Default: `d_qa_stack/qa/`
 #' @param file_type "csv" (default) or "feather". Feather files are named
 #' `siteSR_{mission}_{DSWE}_{qa_identifier}.feather` (no "v", as published for
 #' v2026-10-29), and require `HUC2` to be NULL.
@@ -58,7 +61,8 @@ sort_qa_Landsat_data <- function(qa_files,
                                  dswe,
                                  HUC2 = NULL,
                                  out_dir = "d_qa_stack/export/",
-                                 file_type = "csv") {
+                                 file_type = "csv",
+                                 qa_dir = "d_qa_stack/qa/") {
 
   file_type <- match.arg(file_type, c("csv", "feather"))
   if (file_type == "feather" && !is.null(HUC2)) {
@@ -147,10 +151,25 @@ sort_qa_Landsat_data <- function(qa_files,
     }
 
     # stream the chunks into the output file
-    chunks <- chain_arrow_chunks(fp, backjoin_chunk)
     if (file_type == "feather") {
+      # count the rows of the published file (after the back-join to every
+      # visible site in each group), so the bookdown can compare them with the
+      # extraction-site counts of the QA summary
+      n_published <- 0
+      chunks <- chain_arrow_chunks(fp, function(tbl, fp) {
+        dt <- backjoin_chunk(tbl, fp)
+        n_published <<- n_published + nrow(dt)
+        dt
+      })
       stream_chunks_to_feather(chunks, save_to_fpn)
+      dir.create(qa_dir, recursive = TRUE, showWarnings = FALSE)
+      write_csv(tibble(mission_id = mission_info$mission_id,
+                       dswe = dswe,
+                       published_rows = n_published),
+                file.path(qa_dir, paste0(mission_info$mission_id, "_", dswe,
+                                         "_published_rows.csv")))
     } else {
+      chunks <- chain_arrow_chunks(fp, backjoin_chunk)
       stream_chunks_to_csv(chunks, save_to_fpn)
     }
 
