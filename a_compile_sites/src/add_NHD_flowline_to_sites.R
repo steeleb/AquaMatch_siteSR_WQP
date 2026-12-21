@@ -162,6 +162,7 @@ add_NHD_flowline_to_sites <- function(sites_with_huc,
       #     distance info, dist > 500m)
       # 4 = point > 500m proximate to flowline, but a lake/res site
       # 5 = point does not have HUC8 assignment, so no flowline assigned (not assigned here)
+      # 6 = the NHD lookup for the site's HUC4 failed (assigned in the error handler)
       mutate(flag_fl = case_when(!is.na(fl_nhd_id) & dist_to_fl <= 100 ~ 0,
                                  !is.na(fl_nhd_id) & between(dist_to_fl, 100, GEE_buffer) ~ 1,
                                  !is.na(fl_nhd_id) & between(dist_to_fl, GEE_buffer, 500) ~ 2,
@@ -181,26 +182,31 @@ add_NHD_flowline_to_sites <- function(sites_with_huc,
     
   },
   
-  # add error handling and note the huc4 if this fails
+  # add error handling and note the huc4 if this fails. The sites in the failed
+  # HUC4 are returned with a distinct flag (flag_fl = 6), so that a failed
+  # lookup is not mistaken for a site without a HUC8 assignment (which is what
+  # NULL returns become downstream).
   error = function(e) {
-    # if subset failed, note and go to next 
     message(paste0("HUC4 ", huc4, " was not able to be processed, 
                      noting in 'a_compile_sites/mid/huc4_fl_no_process.txt'"))
-    if (!file.exists("a_compile_sites/mid/huc4_fl_no_process.txt")) {
-      write_lines(paste(huc4, 
-                        sf_subset %>% pull(harmonized_site_type) %>% first(),
-                        sf_subset %>% pull(source) %>% first(), sep = " "), 
-                  file = "a_compile_sites/mid/huc4_fl_no_process.txt")
-      return(NULL)
-    } else {
-      text <- read_lines("a_compile_sites/mid/huc4_fl_no_process.txt")
-      new_text <- c(text, 
-                    paste(huc4, 
-                          sf_subset %>% pull(harmonized_site_type) %>% first(),
-                          sf_subset %>% pull(source) %>% first(), sep = " "))
-      write_lines(new_text, "a_compile_sites/mid/huc4_fl_no_process.txt")
-      return(NULL)
-    }
+    # rebuild the site subset here, since the error may have occurred before it
+    # was created
+    failed_sites <- sites_with_huc %>%
+      filter(str_sub(assigned_HUC, 1, 4) == huc4) %>%
+      st_drop_geometry() %>%
+      select(siteSR_id, org_id, loc_id, HUCEightDigitCode,
+             harmonized_site_type, MonitoringLocationTypeName, site_tp_cd) %>% 
+      mutate(flag_fl = 6)
+    if (nrow(failed_sites) == 0) { return( NULL ) }
+    log_file <- "a_compile_sites/mid/huc4_fl_no_process.txt"
+    log_line <- paste(huc4, 
+                      first(failed_sites$harmonized_site_type),
+                      first(sites_with_huc$source), 
+                      gsub("\\s+", " ", conditionMessage(e)), sep = " ")
+    write_lines(c(if (file.exists(log_file)) read_lines(log_file), log_line), 
+                file = log_file)
+    # same structure as a successful return: site info, then (no) intersections
+    list(failed_sites, tibble(siteSR_id = character()))
   })
   
 }

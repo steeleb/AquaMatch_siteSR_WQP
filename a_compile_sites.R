@@ -16,7 +16,6 @@ if (config::get(config = general_config)$compile_locations) {
       command = {
         directories <- c("a_compile_sites/mid/",
                          "a_compile_sites/out/",
-                         "a_compile_sites/out/failed_HUC/",
                          "a_compile_sites/nhd/")
         walk(directories, function(dir) {
           if(!dir.exists(dir)){
@@ -87,7 +86,7 @@ if (config::get(config = general_config)$compile_locations) {
       command = {
         # create sf and transform to WGS84
         to_wgs84 <- a_NWIS_site_metadata %>% 
-          filter(!is.na("dec_long_va") & !is.na("dec_lat_va")) %>% 
+          filter(!is.na(dec_long_va) & !is.na(dec_lat_va)) %>% 
           st_as_sf(coords = c("dec_long_va", "dec_lat_va"),
                    crs = "EPSG:4269",
                    remove = FALSE) %>%
@@ -295,12 +294,21 @@ if (config::get(config = general_config)$compile_locations) {
       packages = c("data.table", "tidyverse", "sf", "targets")
     ), 
     
-    # save this as a .csv file locally for GEE run
+    # save this as a .csv file locally for GEE run; the file path (labeled with
+    # the site version) is passed to the -b- group, so it is not set by hand in
+    # `gee_config.yml`
     tar_target(
       name = a_save_all_site_locs_local,
-      command = a_all_site_locations %>% 
-        st_drop_geometry() %>% 
-        write_csv(., "a_compile_sites/out/a_all_site_locations.csv")
+      command = {
+        a_check_dir_structure
+        fp <- paste0("a_compile_sites/out/a_all_site_locations_v",
+                     siteSR_config$collated_site_version, ".csv")
+        a_all_site_locations %>% 
+          st_drop_geometry() %>% 
+          write_csv(., fp)
+        fp
+      },
+      format = "file"
     ),
     
     # Associate location with NHD waterbody and flowline ------------------------
@@ -324,10 +332,8 @@ if (config::get(config = general_config)$compile_locations) {
     # HUCEightDigitCode
     # 2 = HUC8 mismatch between Water Quality Portal HUCEightDigitCode assignment 
     # and hydrogeofetch assignment
-    # 3 = HUCEightDigitCode was assigned to a site type of estuary, but not able 
-    # to be assigned using the hydrogeofetch method (NOTE: the published site 
-    # information file applies 3 to any site type, and sets empty-string HUC8s to NA,
-    # via `d_site_info_patch.Rmd`; this step does not yet, see #49)
+    # 3 = HUCEightDigitCode was reported (any site type), but not able to be
+    # assigned using the hydrogeofetch method
     # 4 = HUC8 unable to be assigned for site location using the hydrogeofetch 
     # method and was not provided by WQP/NWIS site information
     
@@ -353,13 +359,18 @@ if (config::get(config = general_config)$compile_locations) {
     tar_target(
       name = a_sites_add_HUC8,
       command = {
-        assigned <- add_HUC8_to_sites(sites = a_grouped_sites, hucs = a_wbd_gdb)
+        # the WQP returns an empty string (not NA) when no HUC8 is reported, which
+        # would otherwise be flagged as a (mismatched) reported HUC8
+        sites_clean <- a_grouped_sites %>% 
+          mutate(HUCEightDigitCode = na_if(str_trim(HUCEightDigitCode), ""))
+        assigned <- add_HUC8_to_sites(sites = sites_clean, hucs = a_wbd_gdb,
+                                    version = siteSR_config$collated_site_version)
         # create flag for huc assignment based on HUCEightDigitCode and assigned_HUC
         assigned %>% 
           mutate(flag_HUC8 = case_when(HUCEightDigitCode == assigned_HUC ~ 0,
                                        is.na(HUCEightDigitCode) & !is.na(assigned_HUC) ~ 1,
                                        HUCEightDigitCode != assigned_HUC ~ 2, 
-                                       is.na(assigned_HUC) & !is.na(HUCEightDigitCode) & MonitoringLocationTypeName == "Estuary" ~ 3,
+                                       is.na(assigned_HUC) & !is.na(HUCEightDigitCode) ~ 3,
                                        is.na(HUCEightDigitCode) & is.na(assigned_HUC) ~ 4,
                                        .default = NA_real_))
       },
@@ -741,8 +752,9 @@ if (config::get(config = general_config)$compile_locations) {
   )
 
   # the Pekel visibility step (-b-, `b_pekel_locs`) reads the sites from
-  # `a_compile_sites/out/a_all_site_locations.csv` (set in `gee_config.yml`),
-  # so write it from the retrieved sites, as when the sites are compiled
+  # `a_compile_sites/out/a_all_site_locations_v[collated_site_version].csv`
+  # (the file path is passed from this target), so write it from the retrieved
+  # sites, as when the sites are compiled
   if (config::get(config = general_config)$run_pekel) {
 
     a_compile_sites <- c(a_compile_sites, list(
@@ -751,10 +763,14 @@ if (config::get(config = general_config)$compile_locations) {
         name = a_save_all_site_locs_local,
         command = {
           dir.create("a_compile_sites/out/", recursive = TRUE, showWarnings = FALSE)
+          fp <- paste0("a_compile_sites/out/a_all_site_locations_v",
+                       siteSR_config$collated_site_version, ".csv")
           a_all_site_locations %>%
             st_drop_geometry() %>%
-            write_csv(., "a_compile_sites/out/a_all_site_locations.csv")
-        }
+            write_csv(., fp)
+          fp
+        },
+        format = "file"
       )
 
     ))

@@ -5,9 +5,8 @@
 # indicated. All inputs are case-sensitive.
 
 local_settings:
-- pekel_data_dir: "~/Documents/GitHub/AquaMatch_siteSR_WQP/a_compile_sites/out/" # point to the *full* directory path where your location 
-# information is stored - this path must end with a '/'
-- pekel_location_file: "a_all_site_locations.csv" # name of the *.csv* file that contains the location information
+# (the file of all site locations for the Pekel step is set by the {targets} 
+# workflow, labeled with `collated_site_version` in `config.yml`)
 - siteSR_data_dir: "~/Documents/GitHub/AquaMatch_siteSR_WQP/b_determine_RS_visibility/run/" # point to the *full* directory path where your location 
 - siteSR_location_file: "visible_locs_with_WRS.csv"
 - unique_id: "siteSR_id" # this is the column that stores the unique identifier for each 
@@ -27,7 +26,7 @@ google_settings:
 - proj_folder: "siteSR" # this is the folder name where the GEE data will be save to 
 # `drive_project_folder` in the general configuration file (`config.yml`)
 - ee_proj: "ee-aquamatch" # this is the ee project name you are running your pulls from
-- run_date: "2026-10-29" # date of run for versioning, must be in YYYY-MM-DD foramt
+- run_date: "2026-12-21" # date of run for versioning, must be in YYYY-MM-DD foramt
 
 temporal_settings: 
 - start_date: "1983-01-01" # earliest data of satellite data to be acquired; 

@@ -112,6 +112,20 @@ The bookdown that documents this workflow is in the
   `sort_qa_Landsat_data()` with `file_type = "feather"`), so the bookdown
   captions can cite the counts instead of hard-coding them.
 
+- **Path-row completeness check and re-run** (`c_pathrow_completeness`,
+  `c_rerun_missing_pathrows`, `c_siteSR_contents_initial`,
+  `c_siteSR_stack/src/check_pathrow_completeness.R`): after the Earth Engine
+  tasks finish, the files on Drive are compared with the path-rows that were
+  sent. Each path-row must have a metadata file and a site file for every chunk
+  of 5,000 sites for both LS457 and LS89 (run against the v2026-10-29 folder, it
+  finds the three missing chunks: LS457 015034 chunk 0, LS457 016041 chunk 1,
+  LS89 027027 chunk 0). Missing files are written to
+  `c_siteSR_stack/out/missing_pathrows_v{run_date}.csv`, re-sent to Earth
+  Engine, and merged into the export folder. `c_siteSR_contents` (the file list
+  used for collation) is now made after the re-run, and stops if any path-rows
+  are still missing. Previously a failed task left no file on Drive and no
+  error in {targets}.
+
 ### Changed
 - **`siteSR_id` values differ from earlier releases.** Ids are assigned by row
   number when sites are compiled, so the ids in this release do not match those
@@ -266,6 +280,21 @@ The bookdown that documents this workflow is in the
   26.0.1). 
 
 ### Fixed
+- **Site list (-a- group):** empty-string `HUCEightDigitCode` values from the
+  WQP are set to `NA` (so they are flagged 1/4 rather than 2), and `flag_HUC8`
+  of 3 applies to any site type with a reported HUC8 that could not be assigned
+  (previously only estuaries). This replaces the post-hoc patch
+  (`d_site_info_patch.Rmd`, removed), which only changed the final site
+  information file.
+- `harmonize_crs()` no longer drops sites with a missing datum (`split()` on
+  the datum name discarded the `NA` group); sites are split by EPSG code, and
+  the fallback that replaced unmatched EPSG codes with 4326 now assigns them.
+- NWIS sites with a missing coordinate are filtered correctly
+  (`!is.na("dec_long_va")` tested a string, not the column).
+- A failed NHD waterbody or flowline lookup for a HUC4 is no longer reported as
+  "no HUC8 assignment": the sites are returned with `flag_wb` = 5 or `flag_fl`
+  = 6, and the HUC4 is logged (with the error message) in
+  `a_compile_sites/mid/huc4_wbd_no_process.txt` / `huc4_fl_no_process.txt`.
 - `config.yml`: the `default` `pekel_gee_version` is 2026-10-29 (was
   2025-10-29, which does not match any published version).
 - The Drive id files for the crosswalk

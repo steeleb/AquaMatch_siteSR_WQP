@@ -64,10 +64,10 @@ if (config::get(config = general_config)$run_pekel) {
     tar_target(
       name = b_pekel_locs,
       command = {
-        a_save_all_site_locs_local
         grab_locs(yaml = b_yml,
                   type = "pekel",
-                  out_folder = "b_determine_RS_visibility/run/")
+                  out_folder = "b_determine_RS_visibility/run/",
+                  file = a_save_all_site_locs_local)
       },
     ),
     

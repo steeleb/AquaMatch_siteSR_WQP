@@ -39,7 +39,7 @@ default:
   run_GEE: FALSE
 
   # date of stored pekel/gee version (if `run_pekel` and `run_GEE` set to false)
-  pekel_gee_version: "2026-10-29"
+  pekel_gee_version: "2026-12-21"
 
   # should the QA steps (-d- group) be run locally?
   # FALSE (default) = the previously-shared siteSR files with the `qa_version`
@@ -68,13 +68,13 @@ default:
 # Update the stable dataset versions, intended to be used by the ROSS team
 admin_update:
   google_email: "therossyndicate@gmail.com"
-  drive_project_folder: "~/aquamatch_siteSR_wqp_2026/"
-  compile_locations: FALSE
-  collated_site_version: "2026-10-26" # this will become the date stamp for the new compilation!
+  drive_project_folder: "~/aquamatch_siteSR_wqp_2026_v2/"
+  compile_locations: TRUE
+  collated_site_version: "2026-12-21" # this will become the date stamp for the new compilation!
   # note, pekel/gee version date is set in the `gee_config.yml` file
-  run_pekel: FALSE
+  run_pekel: TRUE
   overlap_threshold: 75
-  run_GEE: FALSE
+  run_GEE: TRUE
   run_QA: TRUE
-  qa_version: "2026-10-29" # this will become the date stamp for the QA'd/exported files!
+  qa_version: "2026-12-21" # this will become the date stamp for the QA'd/exported files!
   share_to_Drive: TRUE

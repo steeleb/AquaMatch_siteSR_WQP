@@ -12,15 +12,15 @@ tar_source(files = "d_qa_stack/src/")
 #
 # - TRUE: the collated files from the -c- group are QA'd locally, streaming the
 #   QA'd data into one QA'd file per mission and DSWE type
-#   (`d_qa_stack/qa/`), which are then back-joined to every RS-visible site
+#   (`d_qa_stack/qa/[qa_version]/`), which are then back-joined to every RS-visible site
 #   and written to the final siteSR feather files (one per mission and DSWE
-#   type) and scene-level metadata exports in `d_qa_stack/out/`, along with the
+#   type) and scene-level metadata exports in `d_qa_stack/out/[qa_version]/`, along with the
 #   site information file. In admin updates (`share_to_Drive`), the data are also
 #   sorted into .csv files (by HUC2 for Landsat 5, 7, 8) that are not uploaded. In admin updates, the feather files, metadata and site
 #   information file are sent to Drive and their Drive ids are saved in
-#   `d_qa_stack/out/`.
+#   `d_qa_stack/out/` (the id files are not in the version folder).
 # - FALSE: the published siteSR files for `qa_version` are downloaded to
-#   `d_qa_stack/out/`.
+#   `d_qa_stack/out/[qa_version]/`.
 
 if (config::get(config = general_config)$run_QA) {
 
@@ -31,13 +31,12 @@ if (config::get(config = general_config)$run_QA) {
       name = d_check_dir_structure,
       command = {
         # make directories if needed
-        directories = c("d_qa_stack/qa/",
-                        "d_qa_stack/out/",
-                        "d_qa_stack/export/")
+        # the files made in this group are in folders labeled with `qa_version`
+        directories = c(file.path("d_qa_stack/qa", d_qa_version_identifier),
+                        file.path("d_qa_stack/out", d_qa_version_identifier),
+                        file.path("d_qa_stack/export", d_qa_version_identifier))
         walk(directories, function(dir) {
-          if(!dir.exists(dir)){
-            dir.create(dir)
-          }
+          dir.create(dir, recursive = TRUE, showWarnings = FALSE)
         })
       },
       cue = tar_cue("always"),
@@ -92,7 +91,7 @@ if (config::get(config = general_config)$run_QA) {
                            metadata_files = d_metadata_files,
                            collated_files = c_collated_siteSR_files,
                            qa_identifier = d_qa_version_identifier,
-                           out_dir = "d_qa_stack/qa/")
+                           out_dir = file.path("d_qa_stack/qa", d_qa_version_identifier))
       },
       packages = c("arrow", "data.table", "tidyverse", "viridis", "stringi"),
       pattern = cross(d_mission_identifiers, d_dswe_types),
@@ -110,7 +109,10 @@ if (config::get(config = general_config)$run_QA) {
                                      crosswalk = c_site_crosswalk,
                                      dswe = d_dswe_types,
                                      file_type = "feather",
-                                     out_dir = "d_qa_stack/out/"),
+                                     out_dir = file.path("d_qa_stack/out",
+                                                         d_qa_version_identifier),
+                                     qa_dir = file.path("d_qa_stack/qa",
+                                                        d_qa_version_identifier)),
       pattern = cross(d_mission_identifiers, d_dswe_types),
       packages = c("data.table", "tidyverse", "arrow", "stringi"),
       deployment = "main" # these are huge, so make sure this runs solo
@@ -123,7 +125,8 @@ if (config::get(config = general_config)$run_QA) {
                                             file_type = "csv",
                                             gee_identifier = b_yml$run_date,
                                             qa_identifier = d_qa_version_identifier,
-                                            out_path = "d_qa_stack/out"),
+                                            out_path = file.path("d_qa_stack/out",
+                                                                 d_qa_version_identifier)),
       pattern = map(d_metadata_files),
       packages = c("data.table", "tidyverse", "arrow", "stringi")
     ),
@@ -148,7 +151,7 @@ if (config::get(config = general_config)$run_QA) {
       name = d_site_info_file,
       command = {
         d_check_dir_structure
-        fp <- file.path("d_qa_stack/out/",
+        fp <- file.path("d_qa_stack/out", d_qa_version_identifier,
                         paste0("siteSR_site_information_v", d_qa_version_identifier, ".csv"))
         write_csv(d_site_info, fp)
         fp
@@ -189,7 +192,9 @@ if (config::get(config = general_config)$run_QA) {
                                          filter(mission_names == "Landsat 4"),
                                        site_info = a_sites_with_NHD_info,
                                        crosswalk = c_site_crosswalk,
-                                       dswe = d_dswe_types),
+                                       dswe = d_dswe_types,
+                                       out_dir = file.path("d_qa_stack/export",
+                                                           d_qa_version_identifier)),
         pattern = map(d_dswe_types),
         packages = c("data.table", "tidyverse", "arrow", "stringi")
       ),
@@ -204,7 +209,9 @@ if (config::get(config = general_config)$run_QA) {
                                        site_info = a_sites_with_NHD_info,
                                        crosswalk = c_site_crosswalk,
                                        dswe = d_dswe_types,
-                                       HUC2 = d_unique_huc2),
+                                       HUC2 = d_unique_huc2,
+                                       out_dir = file.path("d_qa_stack/export",
+                                                           d_qa_version_identifier)),
         pattern = cross(d_dswe_types, d_unique_huc2),
         packages = c("data.table", "tidyverse", "arrow", "stringi"),
         deployment = "main" # each worker would load all site info
@@ -219,7 +226,9 @@ if (config::get(config = general_config)$run_QA) {
                                        site_info = a_sites_with_NHD_info,
                                        crosswalk = c_site_crosswalk,
                                        dswe = d_dswe_types,
-                                       HUC2 = d_unique_huc2),
+                                       HUC2 = d_unique_huc2,
+                                       out_dir = file.path("d_qa_stack/export",
+                                                           d_qa_version_identifier)),
         pattern = cross(d_dswe_types, d_unique_huc2),
         packages = c("data.table", "tidyverse", "arrow", "stringi"),
         deployment = "main" # each worker would load all site info
@@ -234,7 +243,9 @@ if (config::get(config = general_config)$run_QA) {
                                        site_info = a_sites_with_NHD_info,
                                        crosswalk = c_site_crosswalk,
                                        dswe = d_dswe_types,
-                                       HUC2 = d_unique_huc2),
+                                       HUC2 = d_unique_huc2,
+                                       out_dir = file.path("d_qa_stack/export",
+                                                           d_qa_version_identifier)),
         pattern = cross(d_dswe_types, d_unique_huc2),
         packages = c("data.table", "tidyverse", "arrow", "stringi"),
         deployment = "main" # each worker would load all site info
@@ -249,7 +260,9 @@ if (config::get(config = general_config)$run_QA) {
                                          filter(mission_names == "Landsat 9"),
                                        site_info = a_sites_with_NHD_info,
                                        crosswalk = c_site_crosswalk,
-                                       dswe = d_dswe_types),
+                                       dswe = d_dswe_types,
+                                       out_dir = file.path("d_qa_stack/export",
+                                                           d_qa_version_identifier)),
         pattern = map(d_dswe_types),
         packages = c("data.table", "tidyverse", "arrow", "stringi")
       )
@@ -330,11 +343,10 @@ if (config::get(config = general_config)$run_QA) {
       name = d_check_dir_structure,
       command = {
         # make directories if needed
-        directories = c("d_qa_stack/out/")
+        # the published files are downloaded to a folder labeled with `qa_version`
+        directories = c(file.path("d_qa_stack/out", siteSR_config$qa_version))
         walk(directories, function(dir) {
-          if(!dir.exists(dir)){
-            dir.create(dir)
-          }
+          dir.create(dir, recursive = TRUE, showWarnings = FALSE)
         })
       },
       cue = tar_cue("always"),
@@ -362,7 +374,7 @@ if (config::get(config = general_config)$run_QA) {
       command = {
         d_check_dir_structure
         retrieve_data(id_df = d_save_siteSR_drive_info,
-                      local_folder = "d_qa_stack/out",
+                      local_folder = file.path("d_qa_stack/out", d_qa_version_identifier),
                       google_email = siteSR_config$google_email,
                       version_date = d_qa_version_identifier)
       },
@@ -380,7 +392,7 @@ if (config::get(config = general_config)$run_QA) {
         d_save_siteSR_drive_info %>%
           filter(grepl(d_qa_version_identifier, name, fixed = TRUE)) %>%
           pull(name) %>%
-          file.path("d_qa_stack/out", .)
+          file.path("d_qa_stack/out", d_qa_version_identifier, .)
       }
     )
 

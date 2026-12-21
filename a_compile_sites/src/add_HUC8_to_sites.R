@@ -6,14 +6,17 @@
 #' to the WQP/NIWS site information. 
 #' 
 #' @param sites a simple feature object of WQP/NWIS sites 
+#' @param hucs a simple feature object of the national WBD HUC8 polygons
+#' @param version character string of the site collation version, used as the
+#' name of the folder the failed sites are saved in
 #' 
 #' @returns a simple feature object with `assigned_HUC` populated. Silently saves
 #' a file of sites that can not not be resolved to 
-#' `a_compile_sites/out/failed_HUC/XXX_YYY_sites_unable_to_assign_HUC08.csv` where 
+#' `a_compile_sites/out/failed_HUC/[version]/XXX_YYY_sites_unable_to_assign_HUC08.csv` where 
 #' XXX is the information source (NWIS, WQP) and YYY is the harmonized site type.
 #' 
 #' 
-add_HUC8_to_sites <- function(sites, hucs) {
+add_HUC8_to_sites <- function(sites, hucs, version) {
   # joining the full site table against the national WBD polygons in one go
   # uses several GB per branch and crashes the crew workers when branches run
   # in parallel. Instead, intersect only the point geometries and attach the
@@ -49,7 +52,9 @@ add_HUC8_to_sites <- function(sites, hucs) {
     filter(is.na(assigned_HUC))
   if (nrow(failed_to_assign) > 0) {
     # save to file
-    write_csv(failed_to_assign, paste0("a_compile_sites/out/failed_HUC/", 
+    failed_dir <- file.path("a_compile_sites/out/failed_HUC", version)
+    dir.create(failed_dir, recursive = TRUE, showWarnings = FALSE)
+    write_csv(failed_to_assign, paste0(failed_dir, "/", 
                                        unique(sites$source),
                                        "_",
                                        str_replace_all(unique(sites$harmonized_site_type), "[^A-Za-z0-9]+", "_"),

@@ -196,6 +196,7 @@ add_NHD_waterbody_to_sites <- function(sites_with_huc, huc4, GEE_buffer, HUC4_ma
       # 3 = point unable to be assigned to waterbody (no nhd_id, but
       # distance info)
       # 4 = point does not have HUC8 assignment, so no waterbody assigned (not assigned here)
+      # 5 = the NHD lookup for the site's HUC4 failed (assigned in the error handler)
       mutate(flag_wb = case_when(!is.na(wb_nhd_id) & is.na(dist_to_wb) & !is.na(dist_to_shore) ~ 0,
                                  !is.na(wb_nhd_id) & dist_to_wb <= GEE_buffer & is.na(dist_to_shore) ~ 1,
                                  !is.na(wb_nhd_id) & dist_to_wb > GEE_buffer & is.na(dist_to_shore) ~ 2,
@@ -214,28 +215,33 @@ add_NHD_waterbody_to_sites <- function(sites_with_huc, huc4, GEE_buffer, HUC4_ma
     
   },
   
-  # add error handling and note the huc4 if this fails
-  
+  # add error handling and note the huc4 if this fails. The sites in the failed
+  # HUC4 are returned with a distinct flag (flag_wb = 5), so that a failed
+  # lookup is not mistaken for a site without a HUC8 assignment (which is what
+  # NULL returns become downstream).
   error = function(e) {
-    # if subset failed, note and go to next 
     message(paste0("HUC4 ", huc4, " was not able to be processed, 
                      noting in 'a_compile_sites/mid/huc4_wbd_no_process.txt'"))
-    if (!file.exists("a_compile_sites/mid/huc4_wbd_no_process.txt")) {
-      write_lines(paste(huc4, 
-                        sf_subset %>% pull(harmonized_site_type) %>% first(),
-                        sf_subset %>% pull(source) %>% first(), sep = " "), 
-                  file = "a_compile_sites/mid/huc4_wbd_no_process.txt")
-      return(NULL)
-    } else {
-      text <- read_lines("a_compile_sites/mid/huc4_wbd_no_process.txt")
-      new_text <- c(text, 
-                    paste(huc4, 
-                          sf_subset %>% pull(harmonized_site_type) %>% first(),
-                          sf_subset %>% pull(source) %>% first(), sep = " "))
-      write_lines(new_text, "a_compile_sites/mid/huc4_wbd_no_process.txt")
-      return(NULL)
-    }
+    # rebuild the site subset here, since the error may have occurred before it
+    # was created
+    failed_sites <- sites_with_huc %>%
+      filter(str_sub(assigned_HUC, 1, 4) == huc4,
+             flag_HUC8 %in% c(0, 1, 2),
+             harmonized_site_type %in% c("Lake/Reservoir", "Estuary", "Pond", "Other")) %>%
+      st_drop_geometry() %>%
+      select(siteSR_id, org_id, loc_id, HUCEightDigitCode,
+             harmonized_site_type, MonitoringLocationTypeName, site_tp_cd) %>% 
+      mutate(flag_wb = 5)
+    if (nrow(failed_sites) == 0) { return( NULL ) }
+    log_file <- "a_compile_sites/mid/huc4_wbd_no_process.txt"
+    log_line <- paste(huc4, 
+                      first(failed_sites$harmonized_site_type),
+                      first(sites_with_huc$source), 
+                      gsub("\\s+", " ", conditionMessage(e)), sep = " ")
+    write_lines(c(if (file.exists(log_file)) read_lines(log_file), log_line), 
+                file = log_file)
+    # same structure as a successful return: site info, then (no) intersections
+    list(failed_sites, tibble(siteSR_id = character()))
   })
   
 }
-

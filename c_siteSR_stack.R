@@ -175,7 +175,7 @@ if (config::get(config = general_config)$run_GEE) {
     
     # list the GEE export files on Drive
     tar_target(
-      name = c_siteSR_contents,
+      name = c_siteSR_contents_initial,
       command = {
         # make sure that siteSR tasks complete and the folder has been moved
         c_move_siteSR_folder
@@ -186,6 +186,63 @@ if (config::get(config = general_config)$run_GEE) {
         # get a list of files in the project file
         # (keep the full dribble: the file sizes are used to check the downloads)
         drive_ls(path = drive_folder)
+      },
+      packages = c("tidyverse", "googledrive")
+    ),
+    
+    # EE tasks that fail (or are not sent) leave no file on Drive and no error 
+    # here, so check that every path-row that was sent to EE has metadata and 
+    # site files (every chunk of sites) for both mission groups. The missing files
+    # are saved to 
+    # c_siteSR_stack/out/missing_pathrows_vRUN_DATE.csv
+    tar_target(
+      name = c_pathrow_completeness,
+      command = check_pathrow_completeness(drive_contents = c_siteSR_contents_initial,
+                                           locations = c_siteSR_locs_filtered,
+                                           yml = b_yml,
+                                           out_file = paste0("c_siteSR_stack/out/missing_pathrows_v",
+                                                             b_yml$run_date, ".csv")),
+      packages = c("tidyverse", "googledrive")
+    ),
+    
+    # re-send the tasks for any path-rows that are missing, wait for them to 
+    # finish, and move the files into the export folder (does nothing if the pull
+    # is complete)
+    tar_target(
+      name = c_rerun_missing_pathrows,
+      command = {
+        b_yml
+        c_siteSR_script
+        c_siteSR_locs_filtered
+        rerun_missing_pathrows(missing = c_pathrow_completeness,
+                               yml = b_yml,
+                               drive_project_folder = siteSR_config$drive_project_folder)
+      },
+      packages = c("tidyverse", "reticulate", "googledrive"),
+      deployment = "main"
+    ),
+    
+    # list the files again after the re-run and stop if any path-rows are still
+    # missing, so incomplete data are not collated
+    tar_target(
+      name = c_siteSR_contents,
+      command = {
+        c_rerun_missing_pathrows
+        drive_auth(email = b_yml$google_email)
+        drive_folder <- paste0(siteSR_config$drive_project_folder, b_yml$proj_folder, "_v", b_yml$run_date)
+        contents <- drive_ls(path = drive_folder)
+        still_missing <- check_pathrow_completeness(drive_contents = contents,
+                                                    locations = c_siteSR_locs_filtered,
+                                                    yml = b_yml,
+                                                    out_file = paste0("c_siteSR_stack/out/missing_pathrows_v",
+                                                                      b_yml$run_date, ".csv"))
+        if (nrow(still_missing) > 0) {
+          stop("Path-rows are still missing from Drive after the re-run (see ",
+               "c_siteSR_stack/out/missing_pathrows_v", b_yml$run_date, ".csv). ",
+               "Check the failed EE tasks (c_siteSR_stack/out/GEE_task_errors_v", 
+               b_yml$run_date, ".csv) and re-run this target.")
+        }
+        contents
       },
       packages = c("tidyverse", "googledrive")
     ),
