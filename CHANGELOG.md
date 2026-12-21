@@ -10,37 +10,36 @@ The bookdown that documents this workflow is in the
 ## [Unreleased]
 
 ### Added
-- **Check for reuse of published version labels before running the
-  pipeline** (`src/check_version_reuse.R`, `run_targets.Rmd`): for each group
-  the configuration runs, checks whether its version label
-  (`collated_site_version`, the GEE `run_date`, `qa_version`) is already in
-  the Drive id files in this repository, lists any that are, and asks whether
-  to continue; `tar_make()` in `run_targets.Rmd` only runs if none are reused
-  or you answer yes. With `share_to_Drive: TRUE`, continuing overwrites the
-  published files on Google Drive. `src/check_download_only.R` similarly asks
-  whether to continue if every on/off setting is FALSE (the pipeline would
-  only download the published files), and points to the AquaMatchr package,
-  which provides them. The README, `run_targets.Rmd`, and `config.yml` also
-  point to AquaMatchr for users who do not need to re-run the workflow.
-- **Configuration checks when the pipeline is defined**
-  (`src/check_siteSR_config.R`): replaces the checks in the `siteSR_config`
-  target. Checks that all on/off settings are TRUE or FALSE, that the version
-  settings are dates, that the settings are not combined in a way that would
-  pair new upstream data with published downstream data, and that the Drive id
-  files exist for the versions that would be downloaded. Stops with an
-  explanation if `update_and_share` is still in `config.yml`.
-- **`qa_version` configuration setting**: the QA'd .csv files, metadata
-  exports, site information file, and their Drive folder and id file are
-  labeled with `qa_version` rather than the GEE `run_date`, so the QA steps can
-  be re-run (e.g. with different thresholds) without re-running GEE. For this
-  release, `qa_version` is 2026-10-29, so file names are unchanged.
+- **Configuration checks and `qa_version` setting**
+  (`config.yml`, `src/check_siteSR_config.R`, `src/check_version_reuse.R`,
+  `src/check_download_only.R`, `run_targets.Rmd`): the new `qa_version`
+  setting labels the QA'd .csv files, metadata exports, site information file,
+  and their Drive folder and id file, rather than the GEE `run_date`, so the
+  QA steps can be re-run (e.g. with different thresholds) without re-running
+  GEE. `check_siteSR_config.R` replaces the checks in the `siteSR_config`
+  target when the pipeline is defined. It checks that all on/off settings are
+  TRUE or FALSE, that the version settings are dates,
+  that the settings are not combined in a way that would pair new upstream data
+  with published downstream data, and that the Drive id files exist for the
+  versions that would be downloaded. It stops with an explanation if
+  `update_and_share` (from the previous version of this pipeline) is included 
+  in `config.yml`. `check_version_reuse.R` checks,
+  for each group the configuration runs, whether its version label
+  (`collated_site_version`, the GEE `run_date`, `qa_version`) is already in the
+  Drive id files in this repository, lists any that are, and asks whether to
+  continue; `tar_make()` in `run_targets.Rmd` only runs if none are reused or
+  you answer yes. With `share_to_Drive: TRUE`, continuing overwrites the
+  published files on Google Drive. `check_download_only.R` similarly asks
+  whether to continue if every on/off setting is FALSE (the pipeline would only
+  download the published files). It points to the AquaMatchr package, which
+  provides them, as do the README, `run_targets.Rmd`, and `config.yml` for
+  users who do not need to re-run the workflow.
 - **Two additional AquaMatch parameters added**: sites from the AquaMatch
   colored dissolved organic matter (cDOM) and water color (WC) harmonization
   process (targets `a_AquaMatch_cdom_sites` and `a_AquaMatch_wc_sites`; Drive
   ids in `a_compile_sites/in/cdom_drive_ids.csv` and `wc_drive_ids.csv`) in
   addition to chlorophyll *a*, dissolved organic carbon, Secchi disc depth, and
-  total suspended solids. The TSS Drive IDs were updated, and
-  `a_compile_sites/in/readme.md` was updated to note the 2026-10-26 copy date.
+  total suspended solids. 
 - **NHD Best Resolution manifest and GeoPackage download** (targets
   `a_HUC4_manifest`, `a_save_HUC4_manifest`, `a_HUC4_gpkg`): lists every NHD
   Best Resolution HU4 GeoPackage on The National Map with its last-modified
@@ -80,7 +79,7 @@ The bookdown that documents this workflow is in the
   `c_crosswalk_examples_Drive_id`, only when `run_GEE` is TRUE). Selects
   example groups by rule from `c_site_crosswalk` and collects the NHD
   geometries for them, then exports the (small) result to Drive for the lakeSR
-  workflow.
+  workflow. 
 - **One combined Earth Engine export per mission group and chunk** summarizes
   all configured DSWE variants (`DSWEcombo1-1a`, etc.), aligned with the lakeSR
   pull (`c_siteSR_script`). The combined files are split by DSWE variant during
@@ -106,24 +105,32 @@ The bookdown that documents this workflow is in the
   `extraction_flag_thermal_TM/ETM/TIRS_shoreline`). The flags describe the area
   summarized in GEE, so the extraction site's flags apply to every site in the
   group.
-- **Add a patch for empty string HUC8 codes**: `d_site_info_patch.Rmd` is a
-  post-run patch that converts empty-string `HUCEightDigitCode` (and
-  `assigned_HUC`) values to `NA` in the final site information file
-  (`d_qa_stack/out/siteSR_site_information_v[qa_version].csv`) and recalculates
-  `flag_HUC8` so that code 3 (HUC8 reported by the WQP but not assigned using
-  the WBD) applies to sites of any type, not only estuaries. This is applied as
-  a patch instead of a change to `a_sites_add_HUC8` so that `siteSR_id` and
-  upstream targets are unchanged and the Earth Engine pull (`c_run_siteSR`) is
-  not invalidated. The script writes a `_patched.csv` file next to the original
-  and checks that the identifiers and row order are unchanged and that only
-  `HUCEightDigitCode` and `flag_HUC8` differ. Only the site information file is
-  patched; `a_all_site_locations` and `a_sites_with_NHD_info` (and the
-  locations .csv) still contain the empty strings and the previous `flag_HUC8`
-  logic until the fix is built into `a_sites_add_HUC8` ([#49](https://github.com/AquaSat/AquaMatch_siteSR/issues/49)).
+- The QA step saves the record counts behind its summary figures
+  (`d_qa_stack/qa/{mission_id}_{DSWE}_drop_summary.csv`: unfiltered records,
+  and records after each filter) and the number of rows in each published
+  feather file (`d_qa_stack/qa/{mission_id}_{DSWE}_published_rows.csv`,
+  `sort_qa_Landsat_data()` with `file_type = "feather"`), so the bookdown
+  captions can cite the counts instead of hard-coding them.
 
 ### Changed
-- `run_targets.Rmd` package installer now includes `RANN`, `googledrive`,
-  `data.table`, `dataRetrieval`, `curl`, `ggrepel`, `viridis`, and `stringi`.
+- **`siteSR_id` values differ from earlier releases.** Ids are assigned by row
+  number when sites are compiled, so the ids in this release do not match those
+  in previous versions.
+- The Drive parent folder is set only once: `drive_project_folder` in
+  `config.yml`. `proj_parent_folder` was removed from `gee_config.yml`, and the
+  GEE folder move and the collated-raw folder checks use the general
+  configuration setting instead of two settings that could disagree.
+- The Drive project folder and its `targets/` subfolder are only created when
+  the configuration needs them (`share_to_Drive`, or `run_pekel`/`run_GEE` for
+  the parent folder). Download-only runs no longer create empty folders on the
+  user's Drive.
+- `run_targets.Rmd` has a Google Drive authentication step (`drive_auth()`)
+  before the pipeline runs, which is a mirror to the lakeSR run_targets.Rmd.
+- `collate_metadata_from_drive()` stops, naming the file, if a metadata file
+  cannot be read, instead of silently skipping it (QA would otherwise drop all
+  data from the scenes in that file).
+- `run_targets.Rmd` package installer now includes `tigris`, `RANN`, `googledrive`,
+  `data.table`, `dataRetrieval`, `curl`, `viridis`, and `stringi`.
 - `python/pySetup.R` rewritten (from lakeSR) so a missing or empty `env/` is
   actually (re)built; Python 3.12 with pinned `earthengine-api`, `pandas`,
   `numpy`, `pyyaml` versions; dropped the unused `pyreadr`.
@@ -241,16 +248,16 @@ The bookdown that documents this workflow is in the
   ~50 pixels, so 4 decimals keeps every distinct value; `mean_hillShade` is a
   mean of integer hillshade values (0-255) over the same pixels. Proportions
   were previously unrounded, and `mean_hillShade` was rounded with the optical
-  data (3 or 4 decimals). `pCount_ir_glint` is now dropped in the QA step
-  rather than when sorting.
+  data (3 or 4 decimals).
 - **Updated diagnostic column retention** (`d_Landsat_feather_files` and the
   HUC2-sorted .csv targets). The `pCount_*` mask diagnostic columns ending in
   `val`, `glint`, `thresh`, `zero`, `opac`, and `aero` were previously dropped
   from the HUC2 `.csv` files because they did not tally correctly ([#39](https://github.com/AquaSat/AquaMatch_siteSR/issues/39), [#40](https://github.com/AquaSat/AquaMatch_siteSR/issues/40));
-  the tallies are fixed (see Fixed), so these columns are now retained, except
-  `pCount_ir_glint`, which is 0 in every record (it is still calculated in
-  Earth Engine but not exported; previous values should not be used). `.csv`
-  and `.feather` files in `d_qa_stack/export` and `d_qa_stack/out` have more
+  the tallies are fixed (see Fixed), so these columns are now retained,
+  including `pCount_ir_glint`. It is 0 for DSWE1 and DSWE3 by construction
+  (the DSWE water tests conflict with its criteria) and is non-zero only rarely
+  for DSWE1a: in v2026-10-29 it was non-zero in 40 of ~127 million DSWE1a
+  records (Landsat 5, at most 3 pixels). `.csv` and `.feather` files in `d_qa_stack/export` and `d_qa_stack/out` have more
   columns than in v2025-06-06 and are larger.
 - **Feather files are read and written with `read_ipc_file()` and
   `write_ipc_file()`** (the -d- QA targets and the Drive helpers
