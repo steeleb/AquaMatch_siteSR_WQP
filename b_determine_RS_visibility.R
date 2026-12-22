@@ -118,6 +118,21 @@ if (config::get(config = general_config)$run_pekel) {
       command = "b_determine_RS_visibility/py/run_pekel_per_pathrow.py"
     ),
     
+    # make the Drive folder for the exports before any tasks are sent: EE makes the
+    # folder if it does not exist, and tasks that finish at the same time can each
+    # make one, so there would be several folders with the same name
+    tar_target(
+      name = b_make_pekel_folder,
+      command = {
+        check_drive_parent_folder
+        make_gee_export_folder(folder_name = paste0("pekel_v", b_yml$run_date),
+                               parent_folder = siteSR_config$drive_project_folder,
+                               google_email = b_yml$google_email)
+      },
+      packages = c("tidyverse", "googledrive"),
+      deployment = "main"
+    ),
+    
     # Run pekel pull - this is broken up by 5k sites in the script, so it takes
     # a bit of time.
     tar_target(
@@ -125,6 +140,7 @@ if (config::get(config = general_config)$run_pekel) {
       command = {
         b_sites_for_pekel
         b_pekel_script
+        b_make_pekel_folder
         run_pekel_per_pathrow(WRS_pathrow = b_WRS_pathrows)
       },
       pattern = b_WRS_pathrows,
@@ -143,28 +159,13 @@ if (config::get(config = general_config)$run_pekel) {
       deployment = "main"
     ),
     
-    # EE exports to a folder at the root of My Drive (it can't export to a path),
-    # so move the folder into the project parent folder
-    tar_target(
-      name = b_move_pekel_folder,
-      command = {
-        b_pekel_tasks_complete
-        check_drive_parent_folder
-        move_gee_folder_to_parent(folder_name = paste0("pekel_v", b_yml$run_date),
-                                  parent_folder = siteSR_config$drive_project_folder,
-                                  google_email = b_yml$google_email)
-      },
-      packages = c("tidyverse", "googledrive"),
-      deployment = "main"
-    ),
-    
     # download Pekel files
     
     tar_target(
       name = b_pekel_contents,
       command = {
-        # make sure that pekel tasks complete and the folder has been moved
-        b_move_pekel_folder
+        # make sure that pekel tasks complete
+        b_pekel_tasks_complete
         # authorize Google
         drive_auth(email = b_yml$google_email)
         # create the folder path as proj_folder and run_date

@@ -87,13 +87,12 @@ check_pathrow_completeness <- function(drive_contents, locations, yml,
 #' found incomplete (the whole path-row is re-sent, since a path-row is
 #' sent as a unit and a failed
 #' extraction, and the tasks for the other mission group are cheap) and waits for
-#' the tasks to finish, then merges the new files into the export folder on
+#' the tasks to finish. The new files are written to the same export folder on
 #' Drive. If a file with the same name is already in the folder, both copies stay
 #' on Drive; downstream, `drive_csvs()` keeps the most recent copy.
 #'
 #' @param missing tibble from `check_pathrow_completeness()`
 #' @param yml data frame of the GEE run configuration (`b_yml`)
-#' @param drive_project_folder Drive folder that holds the export folder
 #' @param wait_script path of the python script that waits for the tasks of this
 #' run to finish
 #'
@@ -101,7 +100,7 @@ check_pathrow_completeness <- function(drive_contents, locations, yml,
 #' were missing)
 #'
 #'
-rerun_missing_pathrows <- function(missing, yml, drive_project_folder,
+rerun_missing_pathrows <- function(missing, yml,
                                    wait_script = "c_siteSR_stack/py/siteSR_wait_for_completion.py") {
   to_run <- sort(unique(missing$pathrow))
   if (length(to_run) == 0) return(character(0))
@@ -111,10 +110,7 @@ rerun_missing_pathrows <- function(missing, yml, drive_project_folder,
   # `run_siteSR_per_pathrow()` is the same function used by `c_run_siteSR`
   walk(to_run, run_siteSR_per_pathrow)
 
-  # wait for the tasks to finish and move the new files next to the others
+  # wait for the tasks to finish
   reticulate::source_python(wait_script)
-  move_gee_folder_to_parent(folder_name = paste0(yml$proj_folder, "_v", yml$run_date),
-                            parent_folder = drive_project_folder,
-                            google_email = yml$google_email)
   to_run
 }

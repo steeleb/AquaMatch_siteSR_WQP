@@ -67,7 +67,7 @@ config_targets <- list(
   # Check for Google Drive folder for siteSR output path, create it if it
   # doesn't exist. The folder is only needed (and only created) when the
   # configuration sends files to Drive (`share_to_Drive`) or runs Earth Engine
-  # (`run_pekel`, `run_GEE`: the exports are moved into this folder). Download-only
+  # (`run_pekel`, `run_GEE`: the export folders are made in this folder). Download-only
   # runs do not create anything on the user's Drive.
   tar_target(
     name = check_drive_parent_folder,

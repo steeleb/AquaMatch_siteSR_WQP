@@ -18,7 +18,7 @@ default:
   compile_locations: FALSE
 
   # date of stored site collation version.
-  collated_site_version: "2026-10-26"
+  collated_site_version: "2026-12-22"
 
   # should the pekel visibility step be run? (requires GEE authentication and
   # update of the `gee_config.yml` file)
@@ -39,7 +39,7 @@ default:
   run_GEE: FALSE
 
   # date of stored pekel/gee version (if `run_pekel` and `run_GEE` set to false)
-  pekel_gee_version: "2026-12-21"
+  pekel_gee_version: "2026-12-22"
 
   # should the QA steps (-d- group) be run locally?
   # FALSE (default) = the previously-shared siteSR files with the `qa_version`
@@ -54,7 +54,7 @@ default:
 
   # date of the QA'd/exported siteSR files: the version to download if `run_QA`
   # is FALSE, otherwise the NEW version date you are creating.
-  qa_version: "2026-10-29"
+  qa_version: "2026-12-22"
 
   # should the outputs of the groups that are run be sent to Google Drive and
   # their Drive ids saved in this repository? Intended for admin updates
@@ -70,11 +70,11 @@ admin_update:
   google_email: "therossyndicate@gmail.com"
   drive_project_folder: "~/aquamatch_siteSR_wqp_2026_v2/"
   compile_locations: TRUE
-  collated_site_version: "2026-12-21" # this will become the date stamp for the new compilation!
+  collated_site_version: "2026-12-22" # this will become the date stamp for the new compilation!
   # note, pekel/gee version date is set in the `gee_config.yml` file
   run_pekel: TRUE
   overlap_threshold: 75
   run_GEE: TRUE
   run_QA: TRUE
-  qa_version: "2026-12-21" # this will become the date stamp for the QA'd/exported files!
+  qa_version: "2026-12-22" # this will become the date stamp for the QA'd/exported files!
   share_to_Drive: TRUE

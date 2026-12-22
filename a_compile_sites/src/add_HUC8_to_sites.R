@@ -9,14 +9,18 @@
 #' @param hucs a simple feature object of the national WBD HUC8 polygons
 #' @param version character string of the site collation version, used as the
 #' name of the folder the failed sites are saved in
+#' @param max_dist_km numeric, sites without a HUC8 that are more than this
+#' distance (in kilometers) from every HUC8 are outside of a feasible area, see
+#' is_far_from_HUC8()
 #' 
-#' @returns a simple feature object with `assigned_HUC` populated. Silently saves
+#' @returns a simple feature object with `assigned_HUC` and `far_from_HUC8` 
+#' (TRUE/FALSE) populated. Silently saves
 #' a file of sites that can not not be resolved to 
 #' `a_compile_sites/out/failed_HUC/[version]/XXX_YYY_sites_unable_to_assign_HUC08.csv` where 
 #' XXX is the information source (NWIS, WQP) and YYY is the harmonized site type.
 #' 
 #' 
-add_HUC8_to_sites <- function(sites, hucs, version) {
+add_HUC8_to_sites <- function(sites, hucs, version, max_dist_km = 100) {
   # joining the full site table against the national WBD polygons in one go
   # uses several GB per branch and crashes the crew workers when branches run
   # in parallel. Instead, intersect only the point geometries and attach the
@@ -44,7 +48,14 @@ add_HUC8_to_sites <- function(sites, hucs, version) {
   assigned_HUC <- hucs_slim$assigned_HUC[hit]
   
   HUC08_assigned <- sites %>% 
-    mutate(assigned_HUC = assigned_HUC)
+    mutate(assigned_HUC = assigned_HUC,
+           far_from_HUC8 = FALSE)
+  
+  # only sites without a HUC8 can be far from all of them
+  no_HUC <- which(is.na(assigned_HUC))
+  HUC08_assigned$far_from_HUC8[no_HUC] <- is_far_from_HUC8(sites = site_pts[no_HUC, ],
+                                                         hucs = hucs_slim,
+                                                         max_dist_km = max_dist_km)
   
   # make a list of the sites that couldn't be assigned (sites are grouped by
   # source and site type upstream, so each is unique within a branch)

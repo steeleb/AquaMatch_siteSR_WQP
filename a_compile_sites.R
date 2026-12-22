@@ -294,23 +294,6 @@ if (config::get(config = general_config)$compile_locations) {
       packages = c("data.table", "tidyverse", "sf", "targets")
     ), 
     
-    # save this as a .csv file locally for GEE run; the file path (labeled with
-    # the site version) is passed to the -b- group, so it is not set by hand in
-    # `gee_config.yml`
-    tar_target(
-      name = a_save_all_site_locs_local,
-      command = {
-        a_check_dir_structure
-        fp <- paste0("a_compile_sites/out/a_all_site_locations_v",
-                     siteSR_config$collated_site_version, ".csv")
-        a_all_site_locations %>% 
-          st_drop_geometry() %>% 
-          write_csv(., fp)
-        fp
-      },
-      format = "file"
-    ),
-    
     # Associate location with NHD waterbody and flowline ------------------------
     
     # we're going to group the sites by their data source and org id, mostly for 
@@ -336,6 +319,9 @@ if (config::get(config = general_config)$compile_locations) {
     # assigned using the hydrogeofetch method
     # 4 = HUC8 unable to be assigned for site location using the hydrogeofetch 
     # method and was not provided by WQP/NWIS site information
+    # 5 = HUC8 unable to be assigned and the site is more than 100 km from every
+    # HUC8, so it is outside of a feasible area. These sites are kept in the site 
+    # information, but are not sent to the -b- group or any later acquisition step.
     
     # first step is to download the staged wbd dataset, since pinging the NHD API
     # is not sustainable, and repeating this 1 million times takes quite a bit of
@@ -367,16 +353,40 @@ if (config::get(config = general_config)$compile_locations) {
                                     version = siteSR_config$collated_site_version)
         # create flag for huc assignment based on HUCEightDigitCode and assigned_HUC
         assigned %>% 
-          mutate(flag_HUC8 = case_when(HUCEightDigitCode == assigned_HUC ~ 0,
+          mutate(flag_HUC8 = case_when(far_from_HUC8 ~ 5,
+                                       HUCEightDigitCode == assigned_HUC ~ 0,
                                        is.na(HUCEightDigitCode) & !is.na(assigned_HUC) ~ 1,
                                        HUCEightDigitCode != assigned_HUC ~ 2, 
                                        is.na(assigned_HUC) & !is.na(HUCEightDigitCode) ~ 3,
                                        is.na(HUCEightDigitCode) & is.na(assigned_HUC) ~ 4,
-                                       .default = NA_real_))
+                                       .default = NA_real_)) %>% 
+          select(-far_from_HUC8)
       },
       pattern = map(a_grouped_sites),
       iteration = "list",
       packages = c("tidyverse", "sf", "targets", "hydrogeofetch"),
+    ),
+    
+    # save the sites as a .csv file locally for GEE run, without those outside of
+    # a feasible area (flag_HUC8 = 5); the file path (labeled with the site 
+    # version) is passed to the -b- group, so it is not set by hand in 
+    # `gee_config.yml`
+    tar_target(
+      name = a_save_all_site_locs_local,
+      command = {
+        a_check_dir_structure
+        fp <- paste0("a_compile_sites/out/a_all_site_locations_v",
+                     siteSR_config$collated_site_version, ".csv")
+        infeasible_sites <- a_sites_add_HUC8 %>% 
+          map(\(s) s$siteSR_id[s$flag_HUC8 == 5]) %>% 
+          unlist()
+        a_all_site_locations %>% 
+          st_drop_geometry() %>% 
+          filter(!siteSR_id %in% infeasible_sites) %>% 
+          write_csv(., fp)
+        fp
+      },
+      format = "file"
     ),
     
     # Create the unique HUCs to map over, but drop those where a HUC4 was not
@@ -765,8 +775,13 @@ if (config::get(config = general_config)$compile_locations) {
           dir.create("a_compile_sites/out/", recursive = TRUE, showWarnings = FALSE)
           fp <- paste0("a_compile_sites/out/a_all_site_locations_v",
                        siteSR_config$collated_site_version, ".csv")
+          # leave out sites outside of a feasible area (flag_HUC8 = 5)
+          infeasible_sites <- a_sites_with_NHD_info %>%
+            filter(flag_HUC8 == 5) %>%
+            pull(siteSR_id)
           a_all_site_locations %>%
             st_drop_geometry() %>%
+            filter(!siteSR_id %in% infeasible_sites) %>%
             write_csv(., fp)
           fp
         },

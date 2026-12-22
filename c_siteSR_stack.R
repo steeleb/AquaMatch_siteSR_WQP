@@ -109,13 +109,29 @@ if (config::get(config = general_config)$run_GEE) {
       command = "c_siteSR_stack/py/run_siteSR_per_pathrow.py"
     ), 
     
-    # Run EE siteSR pull pull 
+    # make the Drive folder for the exports before any tasks are sent: EE makes the
+    # folder if it does not exist, and tasks that finish at the same time can each
+    # make one, so there would be several folders with the same name
+    tar_target(
+      name = c_make_siteSR_folder,
+      command = {
+        check_drive_parent_folder
+        make_gee_export_folder(folder_name = paste0(b_yml$proj_folder, "_v", b_yml$run_date),
+                               parent_folder = siteSR_config$drive_project_folder,
+                               google_email = b_yml$google_email)
+      },
+      packages = c("tidyverse", "googledrive"),
+      deployment = "main"
+    ),
+    
+    # Run EE siteSR pull
     tar_target(
       name = c_run_siteSR,
       command = {
         b_yml
         c_siteSR_script
         c_siteSR_locs_filtered
+        c_make_siteSR_folder
         run_siteSR_per_pathrow(WRS_pathrow = c_WRS_pathrows)
       },
       pattern = c_WRS_pathrows,
@@ -131,21 +147,6 @@ if (config::get(config = general_config)$run_GEE) {
         source_python("c_siteSR_stack/py/siteSR_wait_for_completion.py")
       },
       packages = "reticulate",
-      deployment = "main"
-    ),
-    
-    # EE exports to a folder at the root of My Drive (it can't export to a path),
-    # so move the folder into the project parent folder
-    tar_target(
-      name = c_move_siteSR_folder,
-      command = {
-        c_siteSR_tasks_complete
-        check_drive_parent_folder
-        move_gee_folder_to_parent(folder_name = paste0(b_yml$proj_folder, "_v", b_yml$run_date),
-                                  parent_folder = siteSR_config$drive_project_folder,
-                                  google_email = b_yml$google_email)
-      },
-      packages = c("tidyverse", "googledrive"),
       deployment = "main"
     ),
     
@@ -177,8 +178,8 @@ if (config::get(config = general_config)$run_GEE) {
     tar_target(
       name = c_siteSR_contents_initial,
       command = {
-        # make sure that siteSR tasks complete and the folder has been moved
-        c_move_siteSR_folder
+        # make sure that siteSR tasks complete
+        c_siteSR_tasks_complete
         # authorize Google
         drive_auth(email = b_yml$google_email)
         # create the folder path as proj_folder and run_date
@@ -206,8 +207,7 @@ if (config::get(config = general_config)$run_GEE) {
     ),
     
     # re-send the tasks for any path-rows that are missing, wait for them to 
-    # finish, and move the files into the export folder (does nothing if the pull
-    # is complete)
+    # finish (does nothing if the pull is complete)
     tar_target(
       name = c_rerun_missing_pathrows,
       command = {
@@ -215,8 +215,7 @@ if (config::get(config = general_config)$run_GEE) {
         c_siteSR_script
         c_siteSR_locs_filtered
         rerun_missing_pathrows(missing = c_pathrow_completeness,
-                               yml = b_yml,
-                               drive_project_folder = siteSR_config$drive_project_folder)
+                               yml = b_yml)
       },
       packages = c("tidyverse", "reticulate", "googledrive"),
       deployment = "main"

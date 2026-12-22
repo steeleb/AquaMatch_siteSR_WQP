@@ -26,7 +26,7 @@ google_settings:
 - proj_folder: "siteSR" # this is the folder name where the GEE data will be save to 
 # `drive_project_folder` in the general configuration file (`config.yml`)
 - ee_proj: "ee-aquamatch" # this is the ee project name you are running your pulls from
-- run_date: "2026-12-21" # date of run for versioning, must be in YYYY-MM-DD foramt
+- run_date: "2026-12-22" # date of run for versioning, must be in YYYY-MM-DD foramt
 
 temporal_settings: 
 - start_date: "1983-01-01" # earliest data of satellite data to be acquired; 

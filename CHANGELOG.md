@@ -126,13 +126,21 @@ The bookdown that documents this workflow is in the
   are still missing. Previously a failed task left no file on Drive and no
   error in {targets}.
 
+- **Sites outside of a feasible area are flagged and not sent to Earth Engine**
+  (`is_far_from_HUC8()`, `a_sites_add_HUC8`, `a_save_all_site_locs_local`): sites
+  more than 100 km from every WBD HUC8 polygon, mostly due to coordinates that
+  are wrong as reported (e.g. a missing minus sign on the longitude), have a new
+  `flag_HUC8` value of 5. They remain in the site information file, but are left
+  out of the visibility assessment and all later acquisition steps, so
+  `flag_RS_visible` is always 0. These sites were previously flagged 3 or 4.
+
 ### Changed
 - **`siteSR_id` values differ from earlier releases.** Ids are assigned by row
   number when sites are compiled, so the ids in this release do not match those
   in previous versions.
 - The Drive parent folder is set only once: `drive_project_folder` in
   `config.yml`. `proj_parent_folder` was removed from `gee_config.yml`, and the
-  GEE folder move and the collated-raw folder checks use the general
+  GEE export folders and the collated-raw folder checks use the general
   configuration setting instead of two settings that could disagree.
 - The Drive project folder and its `targets/` subfolder are only created when
   the configuration needs them (`share_to_Drive`, or `run_pekel`/`run_GEE` for
@@ -280,6 +288,23 @@ The bookdown that documents this workflow is in the
   26.0.1). 
 
 ### Fixed
+- **Several Drive folders with the same name were made for one GEE run** (new
+  function `make_gee_export_folder()`, targets `b_make_pekel_folder` and
+  `c_make_siteSR_folder`): Earth Engine makes the export folder if it does not
+  exist, and the first tasks to finish could each make one (the stopped
+  2026-12-21 run made three). The folder is now made once, in
+  `drive_project_folder`, before any tasks are sent, and Earth Engine writes to it,
+  so the steps that moved the folder after the exports were removed
+  (`b_move_pekel_folder`, `c_move_siteSR_folder`, `move_gee_folder_to_parent()`).
+- **A failed WQP or NWIS site request silently dropped a whole state**
+  (`get_site_info()`, targets `a_WQP_site_metadata` and `a_NWIS_site_metadata`):
+  requests were wrapped in `safely()` and errors were discarded, so during an NWIS
+  outage on 2026-12-21 the site list was made without the NWIS sites for Alabama,
+  Florida, Georgia, and the District of Columbia. A failed request is now tried
+  up to 4 times, and the pipeline stops, naming the state, if it still fails.
+- Sites in the Northern Mariana Islands are now included: {dataRetrieval} does not
+  recognize the code description from the WQP, so both requests always failed (and
+  were discarded). They are now requested by code (`US:69` and `MP`).
 - **Site list (-a- group):** empty-string `HUCEightDigitCode` values from the
   WQP are set to `NA` (so they are flagged 1/4 rather than 2), and `flag_HUC8`
   of 3 applies to any site type with a reported HUC8 that could not be assigned
